@@ -464,6 +464,7 @@
             POSITIONS.forEach(p => {
                 posStats[p.kod] = { ...p, placed: [] };
             });
+            const validCodes = new Set(POSITIONS.map(p => p.kod));
 
             const sorted = [...candidates].sort((a, b) => {
                 const sDiff = Number(b.score) - Number(a.score);
@@ -474,10 +475,11 @@
             simResults = sorted.map((c, idx) => {
                 let placedPos = null;
                 let prefOrder = null;
+                const safePrefs = Array.isArray(c.prefs) ? c.prefs.filter(kod => validCodes.has(kod)) : [];
 
-                if (!c.noPref && Array.isArray(c.prefs)) {
-                    for (let i = 0; i < c.prefs.length; i++) {
-                        const kod = c.prefs[i];
+                if (!c.noPref && safePrefs.length > 0) {
+                    for (let i = 0; i < safePrefs.length; i++) {
+                        const kod = safePrefs[i];
                         const pos = posStats[kod];
                         if (pos && pos.placed.length < pos.kontenjan) {
                             pos.placed.push(c);
@@ -490,6 +492,7 @@
 
                 return {
                     ...c,
+                    prefs: safePrefs,
                     simRank: idx + 1,
                     placedPos,
                     prefOrder
@@ -747,6 +750,8 @@
             const container = document.getElementById('prefRowsContainer');
             if (!container) return;
 
+            const validCodes = new Set(POSITIONS.map(p => p.kod));
+            currentPrefs = currentPrefs.map(val => (val && validCodes.has(val) ? val : ""));
             const selectedSet = new Set(currentPrefs.filter(Boolean));
 
             container.innerHTML = currentPrefs.map((val, idx) => {
@@ -857,6 +862,7 @@
         window.editCandidate = (id) => {
             const c = candidates.find(x => x.id === id);
             if (!c) return;
+            const validCodes = new Set(POSITIONS.map(p => p.kod));
             document.getElementById('editId').value = c.id;
             document.getElementById('inputName').value = c.name || '';
             document.getElementById('inputScore').value = c.score ?? '';
@@ -864,12 +870,13 @@
             const noPref = Boolean(c.noPref);
             const noPrefEl = document.getElementById('inputNoPref');
             noPrefEl.checked = noPref;
-            const hasUnlockedBefore = !noPref && Array.isArray(c.prefs) && c.prefs.filter(Boolean).length > 0;
+            const safePrefs = (c.prefs || []).filter(kod => validCodes.has(kod)).slice(0, MAX_PREFS);
+            const hasUnlockedBefore = !noPref && safePrefs.length > 0;
             noPrefEl.disabled = hasUnlockedBefore;
             document.getElementById('noPrefLockedHint')?.classList.toggle('hidden', !hasUnlockedBefore);
             document.getElementById('prefSectionWrapper').classList.toggle('hidden', noPref);
             currentPrefs = Array(MAX_PREFS).fill("");
-            (c.prefs || []).slice(0, MAX_PREFS).forEach((kod, idx) => { currentPrefs[idx] = kod; });
+            safePrefs.forEach((kod, idx) => { currentPrefs[idx] = kod; });
             renderPrefRows();
             document.getElementById('formTitle').textContent = 'Tercih Listesini Düzenle';
             document.getElementById('btnSubmitForm').textContent = 'Değişiklikleri Kaydet';
@@ -907,7 +914,15 @@
             if (r.noPref || !Array.isArray(r.prefs) || r.prefs.length === 0) {
                 body.innerHTML = `<div class="py-8 text-center text-slate-400">Bu aday tercih girmemiş.</div>`;
             } else {
-                body.innerHTML = r.prefs.map((kod, idx) => {
+                const validPrefs = r.prefs.filter(kod => POSITIONS.some(p => p.kod === kod));
+                if (validPrefs.length === 0) {
+                    body.innerHTML = `<div class="py-8 text-center text-slate-400">Güncel kadro listesinde eşleşen tercih bulunmuyor.</div>`;
+                    const modal = document.getElementById('prefsModal');
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                    return;
+                }
+                body.innerHTML = validPrefs.map((kod, idx) => {
                     const pos = POSITIONS.find(p => p.kod === kod);
                     const isPlacedHere = r.placedPos && r.prefOrder === (idx + 1);
                     const rowClass = isPlacedHere
