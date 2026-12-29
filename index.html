@@ -617,11 +617,18 @@
                 ...prevRows
             ];
 
-            // Herkesi branş sırasına göre sırala
+            // Önce branş sırasına göre sırala; branş sırası girmeyenleri puana göre sırala
             const sortedCandidates = combined.sort((a, b) => {
-                const rA = Number.isFinite(Number(a.rank)) ? Number(a.rank) : 999999;
-                const rB = Number.isFinite(Number(b.rank)) ? Number(b.rank) : 999999;
-                if (rA !== rB) return rA - rB;
+                const hasRankA = a.rank !== null && a.rank !== undefined && a.rank !== '' && Number.isFinite(Number(a.rank));
+                const hasRankB = b.rank !== null && b.rank !== undefined && b.rank !== '' && Number.isFinite(Number(b.rank));
+
+                if (hasRankA && hasRankB) {
+                    const rDiff = Number(a.rank) - Number(b.rank);
+                    if (rDiff !== 0) return rDiff;
+                    return Number(b.score || 0) - Number(a.score || 0);
+                }
+                if (hasRankA && !hasRankB) return -1;
+                if (!hasRankA && hasRankB) return 1;
                 return Number(b.score || 0) - Number(a.score || 0);
             });
 
