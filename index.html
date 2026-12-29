@@ -640,10 +640,10 @@
             tbody.innerHTML = filtered.map((r, i) => {
                 const isMine = currentUser && r.ownerUid === currentUser.uid;
                 const statusBadge = r.noPref
-                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Tercih Yapmayacağım</span>`
+                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Tercih Yapmayacağım</span>`
                     : r.placedPos
-                        ? `<div class="leading-snug"><div class="text-sm font-bold text-emerald-700">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-xs font-mono text-slate-400 mt-0.5">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
-                        : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800">Boşta Kaldı</span>`;
+                        ? `<div class="leading-tight"><div class="text-[11px] sm:text-xs font-bold text-emerald-700 whitespace-nowrap">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-[11px] font-mono text-slate-400 mt-0.5 whitespace-nowrap">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
+                        : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Boşta Kaldı</span>`;
 
                 const actions = `
                     <div class="inline-flex items-center gap-1.5">
