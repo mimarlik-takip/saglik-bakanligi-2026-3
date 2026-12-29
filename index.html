@@ -150,13 +150,13 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
-                            <th class="py-3 px-4 font-bold whitespace-nowrap">Sıra</th>
-                            <th class="py-3 px-4 font-bold min-w-[180px] whitespace-nowrap">Aday (Ad / Rumuz)</th>
-                            <th class="py-3 px-4 font-bold whitespace-nowrap">KPSS Puanı</th>
-                            <th class="py-3 px-4 font-bold whitespace-nowrap">Branş Sıra</th>
-                            <th class="py-3 px-4 font-bold whitespace-nowrap">Tercih Sayısı</th>
-                            <th class="py-3 px-4 font-bold">Durum / Yerleştiği Kadro</th>
-                            <th class="py-3 px-4 font-bold text-right whitespace-nowrap">İşlem</th>
+                            <th class="py-3 px-2.5 font-bold whitespace-nowrap">Sıra</th>
+                            <th class="py-3 px-3 font-bold min-w-[140px] max-w-[180px] whitespace-nowrap">Aday (Ad / Rumuz)</th>
+                            <th class="py-3 px-2.5 font-bold whitespace-nowrap">KPSS Puanı</th>
+                            <th class="py-3 px-2.5 font-bold whitespace-nowrap">Branş Sıra</th>
+                            <th class="py-3 px-2.5 font-bold whitespace-nowrap">Tercih Sayısı</th>
+                            <th class="py-3 px-3 font-bold">Durum / Yerleştiği Kadro</th>
+                            <th class="py-3 px-3 font-bold text-right whitespace-nowrap">İşlem</th>
                         </tr>
                     </thead>
                     <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-sm">
@@ -674,7 +674,7 @@
                             : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Boşta Kaldı</span>`;
 
                 const actions = r.isPrevAppointed
-                    ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(r.note || 'Önceki Alım')}</span>`
+                    ? `<span class="inline-block text-[11px] text-slate-400 leading-tight max-w-[180px] whitespace-normal text-right">${escapeHtml(r.note || 'Önceki Alım')}</span>`
                     : `
                         <div class="inline-flex items-center gap-1.5">
                             <button type="button" onclick="window.openPrefsModal('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Tercihler</button>
@@ -692,15 +692,15 @@
 
                 return `
                     <tr class="${rowClass} transition">
-                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-600'}">#${i + 1}</td>
-                        <td class="py-3 px-4 text-sm min-w-[180px] max-w-[260px] ${isMine ? 'font-extrabold text-slate-950' : (r.name === 'Grupta Yok' ? 'font-normal italic text-slate-400' : 'font-semibold text-slate-900')}">
+                        <td class="py-3 px-2.5 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-600'}">#${i + 1}</td>
+                        <td class="py-3 px-3 text-sm min-w-[140px] max-w-[180px] ${isMine ? 'font-extrabold text-slate-950' : (r.name === 'Grupta Yok' ? 'font-normal italic text-slate-400' : 'font-semibold text-slate-900')}">
                             ${escapeHtml(r.name)}
                         </td>
-                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}">${Number(r.score).toFixed(5)}</td>
-                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.rank ?? '-'}</td>
-                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.isPrevAppointed || r.noPref ? '-' : (r.prefs || []).length}</td>
-                        <td class="py-3 px-4">${statusBadge}</td>
-                        <td class="py-3 px-4 text-right whitespace-nowrap">${actions}</td>
+                        <td class="py-3 px-2.5 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}">${Number(r.score).toFixed(5)}</td>
+                        <td class="py-3 px-2.5 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.rank ?? '-'}</td>
+                        <td class="py-3 px-2.5 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.isPrevAppointed || r.noPref ? '-' : (r.prefs || []).length}</td>
+                        <td class="py-3 px-3">${statusBadge}</td>
+                        <td class="py-3 px-3 text-right">${actions}</td>
                     </tr>
                 `;
             }).join('');
