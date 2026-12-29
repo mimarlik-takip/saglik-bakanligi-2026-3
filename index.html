@@ -509,55 +509,6 @@
             });
 
             updateStatsUI();
-            renderResultsTable();
-            renderPositionsTable();
-        }
-
-        function getMyCandidate() {
-            if (!currentUser) return null;
-            return candidates.find(c => c.ownerUid && c.ownerUid === currentUser.uid) || null;
-        }
-
-        function updateQuickAddButton() {
-            const btn = document.getElementById('btnQuickAdd');
-            if (!btn) return;
-            if (getMyCandidate()) {
-                btn.textContent = '✎ Tercih Listemi Düzenle';
-            } else {
-                btn.textContent = '+ Yeni Tercih Listesi Ekle';
-            }
-        }
-
-        function isUserUnlocked() {
-            if (!currentUser) return false;
-            return candidates.some(c =>
-                c.ownerUid &&
-                c.ownerUid === currentUser.uid &&
-                !c.noPref &&
-                Array.isArray(c.prefs) &&
-                c.prefs.filter(Boolean).length > 0
-            );
-        }
-
-        function renderResultsTable() {
-            const tbody = document.getElementById('resultsTableBody');
-            if (!tbody) return;
-
-            if (!isUserUnlocked()) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="py-12 px-4 text-center">
-                            <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 shadow-sm">
-                                <div class="text-3xl mb-2">🔒</div>
-                                <h3 class="text-base font-bold text-slate-900">Sonuçlar Kilitli</h3>
-                                <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
-                                    Diğer adayların puan ve tercihlerini görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
-                                </p>
-                                <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
-                                    + Tercih Listemi Ekle ve Kilidi Aç
-                                </button>
-                            </div>
-            updateStatsUI();
             updateQuickAddButton();
             renderResultsTable();
             renderPositionsTable();
