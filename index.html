@@ -940,6 +940,15 @@
                 submitBtn.textContent = oldText;
 
                 if (ok) {
+                    // Kilit kontrolünün anında açılması için yerel listeyi de hemen güncelle
+                    const idx = candidates.findIndex(x => x.id === payload.id);
+                    if (idx >= 0) {
+                        candidates[idx] = payload;
+                    } else {
+                        candidates.push(payload);
+                    }
+                    runSimulation();
+
                     if (noPref) {
                         showToast('Kaydınız eklendi. Diğer adayları görmek için en az 1 tercih eklemeniz gerekir.', 'info');
                     } else {
