@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü (Mimarlık - 4747)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-active {
+            background-color: #0f172a;
+            color: #ffffff;
+        }
+        .tab-inactive {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+        .tab-inactive:hover {
+            background-color: #e2e8f0;
+        }
+        .drag-over {
+            border-color: #0f172a !important;
+            background-color: #f8fafc !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- ÜST BAŞLIK (HEADER) -->
+    <header class="bg-slate-900 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 font-extrabold flex items-center justify-center text-xl shadow">M</div>
+                        <div>
+                            <h1 class="text-xl sm:text-2xl font-bold tracking-tight">KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü</h1>
+                            <span class="inline-block mt-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Mimarlık (4747)</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-xs sm:text-sm mt-2">
+                        Kamuda Mimarlar Platformu • Gerçek ÖSYM Yerleştirme Algoritması • Canlı Ortak Veritabanı
+                    </p>
+                </div>
+
+                <!-- Üst Aksiyon Butonları -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="connectionStatus" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        Bağlanıyor...
+                    </span>
+                    <button id="btnExportJSON" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        JSON Dışa Aktar
+                    </button>
+                    <label class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                        JSON İçe Aktar / Birleştir
+                        <input type="file" id="importJSONInput" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ANA İÇERİK -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- ÖZET KARTLAR -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Toplam Katılımcı</p>
+                <p id="statTotalCandidates" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</p>
+                <p class="text-xs text-slate-400 mt-1">Listesini giren kişi</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Toplam Kontenjan</p>
+                <p id="statTotalQuota" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">36</p>
+                <p class="text-xs text-slate-400 mt-1">31 farklı kadro kodu</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Yerleşen</p>
+                <p id="statPlaced" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+                <p id="statFillRate" class="text-xs text-slate-400 mt-1">Doluluk: %0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Boşta Kalan</p>
+                <p id="statUnplaced" class="text-2xl sm:text-3xl font-extrabold text-amber-500 mt-1">0</p>
+                <p id="statEmptyQuota" class="text-xs text-slate-400 mt-1">Boş kontenjan: 36</p>
+            </div>
+        </div>
+
+        <!-- SEKME BUTONLARI -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+                <button data-tab="tab-results" class="tab-btn tab-active px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm">
+                    Canlı Yerleştirme Sonuçları
+                </button>
+                <button data-tab="tab-form" class="tab-btn tab-inactive px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+                    Tercih Girişi / Düzenle
+                </button>
+                <button data-tab="tab-positions" class="tab-btn tab-inactive px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+                    Kadro Analizi (31 Kadro)
+                </button>
+            </div>
+            <button id="btnQuickAdd" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
+                + Yeni Tercih Listesi Ekle
+            </button>
+        </div>
+
+        <!-- SEKME 1: CANLI YERLEŞTİRME SONUÇLARI -->
+        <section id="tab-results" class="tab-panel bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between bg-slate-50/50">
+                <div class="flex flex-col sm:flex-row gap-2 flex-1">
+                    <input id="searchResults" type="text" placeholder="İsim, şehir, kurum veya kadro kodu ara..." class="w-full sm:max-w-xs px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                    <select id="filterStatus" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <option value="all">Tüm Adaylar</option>
+                        <option value="placed">Sadece Yerleşenler</option>
+                        <option value="unplaced">Sadece Boşta Kalanlar</option>
+                    </select>
+                </div>
+                <button id="btnExportCSV" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                    Excel / CSV İndir
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3 px-4 font-semibold">Sıra</th>
+                            <th class="py-3 px-4 font-semibold">Aday (Ad / Rumuz)</th>
+                            <th class="py-3 px-4 font-semibold">KPSS Puanı</th>
+                            <th class="py-3 px-4 font-semibold">Branş Sıra</th>
+                            <th class="py-3 px-4 font-semibold">Tercih Sayısı</th>
+                            <th class="py-3 px-4 font-semibold">Durum / Yerleştiği Kadro</th>
+                            <th class="py-3 px-4 font-semibold text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-sm">
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                Henüz kayıtlı aday bulunmuyor. İlk tercih listesini eklemek için sağ üstteki <b>"+ Yeni Tercih Listesi Ekle"</b> butonuna tıklayın.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- SEKME 2: TERCİH GİRİŞİ / DÜZENLE -->
+        <section id="tab-form" class="tab-panel hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="max-w-3xl mx-auto">
+                <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+                    <div>
+                        <h2 id="formTitle" class="text-lg font-bold text-slate-900">Yeni Tercih Listesi Ekle</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Kaydettiğiniz anda tüm katılımcıların ekranında canlı olarak görünür.</p>
+                    </div>
+                    <button type="button" id="btnCancelEdit" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+                        Vazgeç
+                    </button>
+                </div>
+
+                <form id="preferenceForm" class="space-y-5">
+                    <input type="hidden" id="editId" value="">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ad Soyad / Rumuz *</label>
+                            <input id="inputName" type="text" required placeholder="Örn: Ahmet Y." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">KPSS Puanı (P3) *</label>
+                            <input id="inputScore" type="text" required placeholder="Örn: 91.45210" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Branş Sıralaması (Opsiyonel)</label>
+                            <input id="inputRank" type="number" min="1" placeholder="Örn: 12" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+                        <input id="inputNoPref" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer">
+                        <label for="inputNoPref" class="text-sm font-semibold text-slate-700 cursor-pointer select-none">
+                            Tercih yapmayacağım <span class="text-xs font-normal text-slate-500">(Tercih girmeden sadece sıralamada görünürsünüz)</span>
+                        </label>
+                    </div>
+
+                    <div id="prefSectionWrapper" class="pt-2">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-800">Tercih Sıralaması (30 Tercih)</h3>
+                            <span class="text-[11px] font-medium text-slate-500">Sıralamak için soldaki <b>⋮⋮</b> simgesinden sürükleyip bırakın</span>
+                        </div>
+                        <div id="prefRowsContainer" class="space-y-2.5"></div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-200 flex justify-end gap-3">
+                        <button type="button" id="btnResetForm" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            Formu Temizle
+                        </button>
+                        <button type="submit" id="btnSubmitForm" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">
+                            Canlı Listeye Kaydet
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- SEKME 3: KADRO ANALİZİ -->
+        <section id="tab-positions" class="tab-panel hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50/50">
+                <h2 class="text-sm font-bold text-slate-900">KPSS 2026/3 Sağlık Bakanlığı Mimarlık (4747) Kadro ve Taban Puan Analizi</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Simülasyona giren adaylara göre oluşan anlık tahmini taban puanlar.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3 px-4 font-semibold">Kadro Kodu</th>
+                            <th class="py-3 px-4 font-semibold">Kurum Adı</th>
+                            <th class="py-3 px-4 font-semibold">Şehir / İlçe</th>
+                            <th class="py-3 px-4 font-semibold">İstihdam</th>
+                            <th class="py-3 px-4 font-semibold text-center">Kontenjan</th>
+                            <th class="py-3 px-4 font-semibold text-center">Yerleşen</th>
+                            <th class="py-3 px-4 font-semibold text-right">Tahmini Taban</th>
+                        </tr>
+                    </thead>
+                    <tbody id="positionsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- ALT BİLGİ -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+            KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü (Mimarlık - 4747) • Veriler tüm katılımcılarla canlı olarak paylaşılır.
+        </div>
+    </footer>
+
+    <!-- SİLME ONAY MODALI -->
+    <div id="deleteModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
+            <h3 class="text-lg font-bold text-slate-900">Kaydı Sil</h3>
+            <p class="text-sm text-slate-600 mt-2">Bu adayın tercih listesini ortak listeden silmek istediğinize emin misiniz?</p>
+            <div class="mt-6 flex justify-end gap-2">
+                <button id="btnCancelDelete" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Vazgeç</button>
+                <button id="btnConfirmDelete" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADAY TERCİH DETAY MODALI -->
+    <div id="prefsModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 id="prefsModalTitle" class="text-base sm:text-lg font-bold">Aday Tercih Listesi</h3>
+                    <p id="prefsModalSubtitle" class="text-xs text-slate-300 mt-0.5"></p>
+                </div>
+                <button id="btnClosePrefsModal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-sm font-bold">✕</button>
+            </div>
+            <div id="prefsModalBody" class="p-5 overflow-y-auto space-y-2 text-sm"></div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button id="btnClosePrefsModalBottom" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BİLDİRİM (TOAST) -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- FIREBASE & UYGULAMA MANTIĞI -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 31 Kadro / 36 Kontenjan (KPSS 2026/3 SB Sağlık Bakanlığı Mimarlık - 4747 Listesi)
+        const POSITIONS = [
+            { kod: "303011466", kurum: "Aksaray İl Sağlık Müdürlüğü", il: "Aksaray", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303012621", kurum: "Antalya İl Sağlık Müdürlüğü", il: "Antalya", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303013328", kurum: "Balıkesir İl Sağlık Müdürlüğü", il: "Balıkesir", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303014392", kurum: "Bitlis İl Sağlık Müdürlüğü", il: "Bitlis", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303015092", kurum: "Bursa İl Sağlık Müdürlüğü", il: "Bursa", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303015372", kurum: "Çankırı İl Sağlık Müdürlüğü", il: "Çankırı", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303015631", kurum: "Çorum İl Sağlık Müdürlüğü", il: "Çorum", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303016226", kurum: "Düzce İl Sağlık Müdürlüğü", il: "Düzce", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303017262", kurum: "Erzurum İl Sağlık Müdürlüğü", il: "Erzurum", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303017780", kurum: "Gaziantep İl Sağlık Müdürlüğü", il: "Gaziantep", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303018424", kurum: "Hakkari İl Sağlık Müdürlüğü", il: "Hakkari", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303018732", kurum: "Hatay İl Sağlık Müdürlüğü", il: "Hatay", ilce: "", istihdam: "Sözleşmeli", kontenjan: 2 },
+            { kod: "303019110", kurum: "Isparta İl Sağlık Müdürlüğü", il: "Isparta", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303020685", kurum: "İstanbul İl Sağlık Müdürlüğü", il: "İstanbul", ilce: "", istihdam: "Sözleşmeli", kontenjan: 3 },
+            { kod: "303022288", kurum: "Karabük İl Sağlık Müdürlüğü", il: "Karabük", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303022582", kurum: "Kars İl Sağlık Müdürlüğü", il: "Kars", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303023170", kurum: "Kırıkkale İl Sağlık Müdürlüğü", il: "Kırıkkale", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303023611", kurum: "Kırşehir İl Sağlık Müdürlüğü", il: "Kırşehir", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303024087", kurum: "Kocaeli İl Sağlık Müdürlüğü", il: "Kocaeli", ilce: "", istihdam: "Sözleşmeli", kontenjan: 2 },
+            { kod: "303025935", kurum: "Manisa İl Sağlık Müdürlüğü", il: "Manisa", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303026362", kurum: "Sağlık Yatırımları Genel Müdürlüğü", il: "Merkez Teşkilatı", ilce: "", istihdam: "Sözleşmeli", kontenjan: 2 },
+            { kod: "303026565", kurum: "Mersin İl Sağlık Müdürlüğü", il: "Mersin", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303028112", kurum: "Rize İl Sağlık Müdürlüğü", il: "Rize", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303028483", kurum: "Sakarya İl Sağlık Müdürlüğü", il: "Sakarya", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303028742", kurum: "Samsun İl Sağlık Müdürlüğü", il: "Samsun", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303029953", kurum: "Şanlıurfa İl Sağlık Müdürlüğü", il: "Şanlıurfa", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303030562", kurum: "Şırnak İl Sağlık Müdürlüğü", il: "Şırnak", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303030877", kurum: "Tekirdağ İl Sağlık Müdürlüğü", il: "Tekirdağ", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303031241", kurum: "Tokat İl Sağlık Müdürlüğü", il: "Tokat", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303031752", kurum: "Uşak İl Sağlık Müdürlüğü", il: "Uşak", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 },
+            { kod: "303032662", kurum: "Yozgat İl Sağlık Müdürlüğü", il: "Yozgat", ilce: "", istihdam: "Sözleşmeli", kontenjan: 1 }
+        ];
+
+        const MAX_PREFS = 30;
+        const TOTAL_QUOTA = POSITIONS.reduce((sum, p) => sum + p.kontenjan, 0);
+        let candidates = [];
+        let simResults = [];
+        let posStats = {};
+        let currentPrefs = Array(MAX_PREFS).fill("");
+        let pendingDeleteId = null;
+        let draggedPrefIndex = null;
+
+        // Kendi Firebase ayarların (mimarlik-atama - ayrı koleksiyon)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'saglik-bakanligi-mimarlik-2026-3';
+        const defaultConfig = {
+            apiKey: "AIzaSyASuGvquuUNhlQN-z9sXC6oG8rtqn0TrFE",
+            authDomain: "mimarlik-atama.firebaseapp.com",
+            projectId: "mimarlik-atama",
+            storageBucket: "mimarlik-atama.firebasestorage.app",
+            messagingSenderId: "633012460066",
+            appId: "1:633012460066:web:5955306c73a33eda70c87b",
+            measurementId: "G-MQLWNYS9EJ"
+        };
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : defaultConfig;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeCandidates = null;
+
+        function setStatus(text, type) {
+            const el = document.getElementById('connectionStatus');
+            if (!el) return;
+            if (type === 'online') {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>${text}`;
+            } else if (type === 'error') {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>${text}`;
+            } else {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>${text}`;
+            }
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-900 text-white'
+            };
+            const t = document.createElement('div');
+            t.className = `px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold ${colors[type] || colors.info}`;
+            t.textContent = msg;
+            container.appendChild(t);
+            setTimeout(() => t.remove(), 3500);
+        }
+
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                setStatus('Canlı Bağlantı Aktif', 'online');
+                listenCandidates();
+            } catch (err) {
+                console.error("Firebase hatası:", err);
+                setStatus('Bağlantı Hatası', 'error');
+                showToast('Veritabanına bağlanılamadı.', 'error');
+            }
+        }
+
+        function getCandidatesCollection() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'candidates');
+        }
+
+        function listenCandidates() {
+            if (!db || !currentUser) return;
+            if (unsubscribeCandidates) unsubscribeCandidates();
+
+            unsubscribeCandidates = onSnapshot(
+                getCandidatesCollection(),
+                (snapshot) => {
+                    candidates = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    runSimulation();
+                },
+                (err) => {
+                    console.error("Veri dinleme hatası:", err);
+                    setStatus('Okuma Hatası', 'error');
+                }
+            );
+        }
+
+        async function saveCandidateToCloud(obj) {
+            if (!db || !currentUser) {
+                showToast('Veritabanı henüz bağlı değil.', 'error');
+                return false;
+            }
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'candidates', obj.id);
+                await setDoc(ref, obj);
+                return true;
+            } catch (err) {
+                console.error("Kaydetme hatası:", err);
+                showToast('Kaydedilemedi. Firestore kurallarını kontrol edin.', 'error');
+                return false;
+            }
+        }
+
+        async function deleteCandidateFromCloud(id) {
+            if (!db || !currentUser) return false;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'candidates', id);
+                await deleteDoc(ref);
+                return true;
+            } catch (err) {
+                console.error("Silme hatası:", err);
+                showToast('Silme başarısız.', 'error');
+                return false;
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function parseScore(val) {
+            const cleaned = String(val || '').replace(',', '.').trim();
+            const num = parseFloat(cleaned);
+            return Number.isFinite(num) ? num : NaN;
+        }
+
+        // --- ÖSYM YERLEŞTİRME ALGORİTMASI ---
+        function runSimulation() {
+            posStats = {};
+            POSITIONS.forEach(p => {
+                posStats[p.kod] = { ...p, remaining: p.kontenjan, placed: [] };
+            });
+
+            const sorted = [...candidates].sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                const rA = a.rank || 999999;
+                const rB = b.rank || 999999;
+                return rA - rB;
+            });
+
+            simResults = sorted.map((c, idx) => {
+                let placedPos = null;
+                let prefOrder = null;
+                const prefs = Array.isArray(c.prefs) ? c.prefs : [];
+                if (!c.noPref) {
+                    for (let i = 0; i < prefs.length; i++) {
+                        const kod = prefs[i];
+                        if (posStats[kod] && posStats[kod].remaining > 0) {
+                            posStats[kod].remaining -= 1;
+                            posStats[kod].placed.push(c);
+                            placedPos = posStats[kod];
+                            prefOrder = i + 1;
+                            break;
+                        }
+                    }
+                }
+                return {
+                    ...c,
+                    simRank: idx + 1,
+                    placedPos,
+                    prefOrder
+                };
+            });
+
+            updateStatsUI();
+            renderResultsTable();
+            renderPositionsTable();
+        }
+
+        function updateStatsUI() {
+            const total = simResults.length;
+            const placed = simResults.filter(r => r.placedPos).length;
+            const unplaced = total - placed;
+            const emptyQuota = TOTAL_QUOTA - placed;
+            const fillRate = TOTAL_QUOTA > 0 ? Math.round((placed / TOTAL_QUOTA) * 100) : 0;
+
+            document.getElementById('statTotalCandidates').textContent = total;
+            document.getElementById('statTotalQuota').textContent = TOTAL_QUOTA;
+            document.getElementById('statPlaced').textContent = placed;
+            document.getElementById('statFillRate').textContent = `Doluluk: %${fillRate}`;
+            document.getElementById('statUnplaced').textContent = unplaced;
+            document.getElementById('statEmptyQuota').textContent = `Boş kontenjan: ${emptyQuota}`;
+        }
+
+        function isUserUnlocked() {
+            if (!currentUser) return false;
+            return candidates.some(c =>
+                c.ownerUid &&
+                c.ownerUid === currentUser.uid &&
+                !c.noPref &&
+                Array.isArray(c.prefs) &&
+                c.prefs.filter(Boolean).length > 0
+            );
+        }
+
+        function renderResultsTable() {
+            const tbody = document.getElementById('resultsTableBody');
+            if (!tbody) return;
+
+            if (!isUserUnlocked()) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                            <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 shadow-sm">
+                                <div class="text-3xl mb-2">🔒</div>
+                                <h3 class="text-base font-bold text-slate-900">Sonuçlar Kilitli</h3>
+                                <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
+                                    Diğer adayların puan ve tercihlerini görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
+                                </p>
+                                <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
+                                    + Tercih Listemi Ekle ve Kilidi Aç
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
+            const filter = document.getElementById('filterStatus')?.value || 'all';
+
+            const filtered = simResults.filter(r => {
+                if (filter === 'placed' && !r.placedPos) return false;
+                if (filter === 'unplaced' && r.placedPos) return false;
+                if (!q) return true;
+                const hay = `${r.name} ${r.placedPos?.kurum || ''} ${r.placedPos?.il || ''} ${r.placedPos?.kod || ''}`.toLowerCase();
+                return hay.includes(q);
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Gösterilecek aday bulunamadı.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => {
+                const isOwner = currentUser && r.ownerUid && r.ownerUid === currentUser.uid;
+                const statusBadge = r.noPref
+                    ? `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">Tercih Yapmayacağım</span>`
+                    : (r.placedPos
+                        ? `<div class="flex flex-col">
+                             <span class="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
+                               ✅ ${r.prefOrder}. Tercih: ${r.placedPos.il} - ${r.placedPos.kurum}
+                             </span>
+                             <span class="text-[11px] text-slate-400">Kadro: ${r.placedPos.kod}</span>
+                           </div>`
+                        : `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Boşta Kaldı</span>`);
+
+                const actionButtons = isOwner
+                    ? `<button onclick="event.stopPropagation(); window.openPrefsModal('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-800 mr-1">Tercihler</button>
+                       <button onclick="event.stopPropagation(); window.editCandidate('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Düzenle</button>`
+                    : `<button onclick="event.stopPropagation(); window.openPrefsModal('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Tercihleri Gör</button>`;
+
+                return `
+                    <tr onclick="window.openPrefsModal('${r.id}')" class="hover:bg-slate-50 transition cursor-pointer" title="Tüm tercihlerini görmek için tıklayın">
+                        <td class="py-3 px-4 font-bold text-slate-500">#${r.simRank}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-slate-800">${Number(r.score).toFixed(5)}</td>
+                        <td class="py-3 px-4 text-slate-500">${r.rank || '-'}</td>
+                        <td class="py-3 px-4 text-slate-500">${r.noPref ? '-' : (r.prefs || []).length}</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${actionButtons}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderPositionsTable() {
+            const tbody = document.getElementById('positionsTableBody');
+            if (!tbody) return;
+
+            if (!isUserUnlocked()) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                            <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 shadow-sm">
+                                <div class="text-3xl mb-2">🔒</div>
+                                <h3 class="text-base font-bold text-slate-900">Kadro Analizi Kilitli</h3>
+                                <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
+                                    Tahmini taban puanları ve yerleşen sayılarını görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
+                                </p>
+                                <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
+                                    + Tercih Listemi Ekle ve Kilidi Aç
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = POSITIONS.map(p => {
+                const st = posStats[p.kod] || { placed: [] };
+                const placedCount = st.placed.length;
+                const minScore = placedCount > 0 ? Math.min(...st.placed.map(x => Number(x.score))).toFixed(5) : '-';
+                const fullBadge = placedCount >= p.kontenjan
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-slate-600 font-semibold';
+                const ilceText = p.ilce ? ` / ${p.ilce}` : '';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-500">${p.kod}</td>
+                        <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(p.kurum)}</td>
+                        <td class="py-3 px-4 text-slate-600">${escapeHtml(p.il + ilceText)}</td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">${escapeHtml(p.istihdam)}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-bold text-slate-800">${p.kontenjan}</td>
+                        <td class="py-3 px-4 text-center ${fullBadge}">${placedCount}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">${minScore}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // --- TERCİH SATIRLARI (SÜRÜKLE-BIRAK + SEÇİLEN ŞEHİR KİLİDİ) ---
+        function renderPrefRows() {
+            const container = document.getElementById('prefRowsContainer');
+            if (!container) return;
+
+            const selectedSet = new Set(currentPrefs.filter(Boolean));
+
+            container.innerHTML = currentPrefs.map((val, idx) => {
+                const options = POSITIONS.map(p => {
+                    const isSelectedHere = val === p.kod;
+                    const isSelectedElsewhere = !isSelectedHere && selectedSet.has(p.kod);
+                    const ilceText = p.ilce ? ` (${p.ilce})` : '';
+                    const label = `${p.il}${ilceText} - ${p.kurum} [${p.kontenjan} Kont. - ${p.istihdam}]${isSelectedElsewhere ? ' (Seçildi)' : ''}`;
+                    return `<option value="${p.kod}" ${isSelectedHere ? 'selected' : ''} ${isSelectedElsewhere ? 'disabled' : ''}>${escapeHtml(label)}</option>`;
+                }).join('');
+
+                return `
+                    <div class="pref-row flex items-center gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200 transition" draggable="true" data-index="${idx}">
+                        <span class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 px-1.5 select-none font-bold text-sm" title="Sürükleyip sırala">⋮⋮</span>
+                        <span class="w-7 text-xs font-bold text-slate-500 text-center">${idx + 1}.</span>
+                        <select data-pref-idx="${idx}" class="pref-select flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                            <option value="">-- Tercih Seçin --</option>
+                            ${options}
+                        </select>
+                        ${val ? `<button type="button" data-clear-idx="${idx}" class="pref-clear px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-500 hover:bg-rose-50" title="Temizle">✕</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.pref-select').forEach(sel => {
+                sel.addEventListener('change', (e) => {
+                    const i = Number(e.target.getAttribute('data-pref-idx'));
+                    currentPrefs[i] = e.target.value;
+                    renderPrefRows();
+                });
+            });
+
+            container.querySelectorAll('.pref-clear').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const i = Number(e.target.getAttribute('data-clear-idx'));
+                    currentPrefs[i] = "";
+                    renderPrefRows();
+                });
+            });
+
+            container.querySelectorAll('.pref-row').forEach(row => {
+                row.addEventListener('dragstart', (e) => {
+                    draggedPrefIndex = Number(row.getAttribute('data-index'));
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                row.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    row.classList.add('drag-over');
+                });
+                row.addEventListener('dragleave', () => {
+                    row.classList.remove('drag-over');
+                });
+                row.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    row.classList.remove('drag-over');
+                    const targetIndex = Number(row.getAttribute('data-index'));
+                    if (draggedPrefIndex === null || draggedPrefIndex === targetIndex) return;
+                    const moved = currentPrefs.splice(draggedPrefIndex, 1)[0];
+                    currentPrefs.splice(targetIndex, 0, moved);
+                    draggedPrefIndex = null;
+                    renderPrefRows();
+                });
+            });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(tabId)?.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                if (b.getAttribute('data-tab') === tabId) {
+                    b.classList.add('tab-active');
+                    b.classList.remove('tab-inactive');
+                } else {
+                    b.classList.remove('tab-active');
+                    b.classList.add('tab-inactive');
+                }
+            });
+        }
+
+        window.goToFormTab = () => {
+            resetForm();
+            switchTab('tab-form');
+        };
+
+        function resetForm() {
+            document.getElementById('editId').value = '';
+            document.getElementById('inputName').value = '';
+            document.getElementById('inputScore').value = '';
+            document.getElementById('inputRank').value = '';
+            document.getElementById('inputNoPref').checked = false;
+            document.getElementById('prefSectionWrapper').classList.remove('hidden');
+            document.getElementById('formTitle').textContent = 'Yeni Tercih Listesi Ekle';
+            document.getElementById('btnSubmitForm').textContent = 'Canlı Listeye Kaydet';
+            document.getElementById('btnCancelEdit').classList.add('hidden');
+            currentPrefs = Array(MAX_PREFS).fill("");
+            renderPrefRows();
+        }
+
+        window.editCandidate = (id) => {
+            const c = candidates.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('editId').value = c.id;
+            document.getElementById('inputName').value = c.name || '';
+            document.getElementById('inputScore').value = c.score ?? '';
+            document.getElementById('inputRank').value = c.rank ?? '';
+            const noPref = Boolean(c.noPref);
+            document.getElementById('inputNoPref').checked = noPref;
+            document.getElementById('prefSectionWrapper').classList.toggle('hidden', noPref);
+            currentPrefs = Array(MAX_PREFS).fill("");
+            (c.prefs || []).slice(0, MAX_PREFS).forEach((kod, idx) => { currentPrefs[idx] = kod; });
+            renderPrefRows();
+            document.getElementById('formTitle').textContent = 'Tercih Listesini Düzenle';
+            document.getElementById('btnSubmitForm').textContent = 'Değişiklikleri Kaydet';
+            document.getElementById('btnCancelEdit').classList.remove('hidden');
+            switchTab('tab-form');
+        };
+
+        window.askDelete = (id) => {
+            pendingDeleteId = id;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        window.openPrefsModal = (id) => {
+            if (!isUserUnlocked()) {
+                showToast('Diğer adayların tercihlerini görmek için önce en az 1 tercih ekleyin.', 'error');
+                return;
+            }
+            const r = simResults.find(x => x.id === id);
+            if (!r) return;
+
+            document.getElementById('prefsModalTitle').textContent = `${r.name} (#${r.simRank})`;
+            document.getElementById('prefsModalSubtitle').textContent = `KPSS P3: ${Number(r.score).toFixed(5)} • Branş Sıra: ${r.rank || '-'} • Tercih Sayısı: ${r.noPref ? 0 : (r.prefs || []).length}`;
+
+            const body = document.getElementById('prefsModalBody');
+            if (r.noPref || !Array.isArray(r.prefs) || r.prefs.length === 0) {
+                body.innerHTML = `<div class="py-8 text-center text-slate-400">Bu aday tercih girmemiş.</div>`;
+            } else {
+                body.innerHTML = r.prefs.map((kod, idx) => {
+                    const pos = POSITIONS.find(p => p.kod === kod);
+                    const isPlacedHere = r.placedPos && r.prefOrder === (idx + 1);
+                    const rowClass = isPlacedHere
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-700';
+                    const badge = isPlacedHere
+                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white whitespace-nowrap">✅ Yerleşti</span>`
+                        : '';
+                    const posText = pos
+                        ? `${escapeHtml(pos.il)}${pos.ilce ? ' / ' + escapeHtml(pos.ilce) : ''} — ${escapeHtml(pos.kurum)}`
+                        : `Bilinmeyen Kadro (${escapeHtml(kod)})`;
+
+                    return `
+                        <div class="flex items-center justify-between gap-3 p-3 rounded-xl border ${rowClass}">
+                            <div class="flex items-start gap-2.5 min-w-0">
+                                <span class="w-6 text-xs font-extrabold text-slate-500 pt-0.5">${idx + 1}.</span>
+                                <div class="min-w-0">
+                                    <div class="text-xs sm:text-sm font-semibold leading-snug">${posText}</div>
+                                    <div class="text-[11px] text-slate-400 font-mono mt-0.5">Kadro Kodu: ${escapeHtml(kod)}${pos ? ' • ' + pos.kontenjan + ' Kont.' : ''}</div>
+                                </div>
+                            </div>
+                            ${badge}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const modal = document.getElementById('prefsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        function closePrefsModal() {
+            const modal = document.getElementById('prefsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function bindEvents() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+            });
+
+            document.getElementById('btnQuickAdd')?.addEventListener('click', () => {
+                resetForm();
+                switchTab('tab-form');
+            });
+
+            document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
+                resetForm();
+                switchTab('tab-results');
+            });
+
+            document.getElementById('btnResetForm')?.addEventListener('click', resetForm);
+
+            document.getElementById('inputNoPref')?.addEventListener('change', (e) => {
+                document.getElementById('prefSectionWrapper').classList.toggle('hidden', e.target.checked);
+            });
+
+            document.getElementById('searchResults')?.addEventListener('input', renderResultsTable);
+            document.getElementById('filterStatus')?.addEventListener('change', renderResultsTable);
+
+            document.getElementById('btnCancelDelete')?.addEventListener('click', closeDeleteModal);
+            document.getElementById('btnConfirmDelete')?.addEventListener('click', async () => {
+                if (!pendingDeleteId) return;
+                const ok = await deleteCandidateFromCloud(pendingDeleteId);
+                if (ok) showToast('Kayıt silindi.', 'success');
+                closeDeleteModal();
+            });
+
+            document.getElementById('btnClosePrefsModal')?.addEventListener('click', closePrefsModal);
+            document.getElementById('btnClosePrefsModalBottom')?.addEventListener('click', closePrefsModal);
+            document.getElementById('prefsModal')?.addEventListener('click', (e) => {
+                if (e.target.id === 'prefsModal') closePrefsModal();
+            });
+
+            // JSON Dışa Aktar
+            document.getElementById('btnExportJSON')?.addEventListener('click', () => {
+                if (!isUserUnlocked()) {
+                    showToast('Dışa aktarmak için önce kendi kaydınızı ekleyin.', 'error');
+                    return;
+                }
+                const blob = new Blob([JSON.stringify(candidates, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `2026-3-saglik-bakanligi-mimarlik-yedek.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+
+            // JSON İçe Aktar / Birleştir
+            document.getElementById('importJSONInput')?.addEventListener('change', async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text);
+                    if (!Array.isArray(parsed)) throw new Error('Geçersiz format');
+                    let count = 0;
+                    for (const item of parsed) {
+                        if (item && item.id && item.name && Number.isFinite(Number(item.score))) {
+                            await saveCandidateToCloud({ ...item, score: Number(item.score) });
+                            count++;
+                        }
+                    }
+                    showToast(`${count} kayıt başarıyla içe aktarıldı.`, 'success');
+                } catch (err) {
+                    showToast('JSON dosyası okunamadı.', 'error');
+                }
+                e.target.value = '';
+            });
+
+            // CSV / Excel İndir
+            document.getElementById('btnExportCSV')?.addEventListener('click', () => {
+                if (!isUserUnlocked()) {
+                    showToast('Dışa aktarmak için önce kendi kaydınızı ekleyin.', 'error');
+                    return;
+                }
+                const header = ['Sıra', 'Ad Soyad / Rumuz', 'KPSS Puanı', 'Branş Sıra', 'Tercih Sayısı', 'Durum', 'Kadro Kodu', 'Kurum', 'Şehir'];
+                const rows = simResults.map(r => [
+                    r.simRank,
+                    `"${String(r.name || '').replace(/"/g, '""')}"`,
+                    Number(r.score).toFixed(5),
+                    r.rank || '',
+                    r.noPref ? 0 : (r.prefs || []).length,
+                    r.noPref ? 'Tercih Yapmayacağım' : (r.placedPos ? `${r.prefOrder}. Tercih Yerleşti` : 'Boşta Kaldı'),
+                    r.placedPos?.kod || '',
+                    `"${String(r.placedPos?.kurum || '').replace(/"/g, '""')}"`,
+                    r.placedPos?.il || ''
+                ]);
+                const csv = '\uFEFF' + [header.join(';'), ...rows.map(x => x.join(';'))].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `2026-3-saglik-bakanligi-mimarlik-sonuclari.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+        }
+
+        // Başlat
+        bindEvents();
+        renderPrefRows();
+        renderPositionsTable();
+        initFirebase();
+    </script>
+</body>
+</html>
