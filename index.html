@@ -513,19 +513,19 @@
             renderPositionsTable();
         }
 
-        function updateStatsUI() {
-            const total = simResults.length;
-            const placed = simResults.filter(r => r.placedPos).length;
-            const unplaced = total - placed;
-            const emptyQuota = TOTAL_QUOTA - placed;
-            const fillRate = TOTAL_QUOTA > 0 ? Math.round((placed / TOTAL_QUOTA) * 100) : 0;
+        function getMyCandidate() {
+            if (!currentUser) return null;
+            return candidates.find(c => c.ownerUid && c.ownerUid === currentUser.uid) || null;
+        }
 
-            document.getElementById('statTotalCandidates').textContent = total;
-            document.getElementById('statTotalQuota').textContent = TOTAL_QUOTA;
-            document.getElementById('statPlaced').textContent = placed;
-            document.getElementById('statFillRate').textContent = `Doluluk: %${fillRate}`;
-            document.getElementById('statUnplaced').textContent = unplaced;
-            document.getElementById('statEmptyQuota').textContent = `Boş kontenjan: ${emptyQuota}`;
+        function updateQuickAddButton() {
+            const btn = document.getElementById('btnQuickAdd');
+            if (!btn) return;
+            if (getMyCandidate()) {
+                btn.textContent = '✎ Tercih Listemi Düzenle';
+            } else {
+                btn.textContent = '+ Yeni Tercih Listesi Ekle';
+            }
         }
 
         function isUserUnlocked() {
@@ -557,10 +557,11 @@
                                     + Tercih Listemi Ekle ve Kilidi Aç
                                 </button>
                             </div>
-                        </td>
-                    </tr>`;
-                return;
-            }
+            updateStatsUI();
+            updateQuickAddButton();
+            renderResultsTable();
+            renderPositionsTable();
+        }
 
             const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
             const filter = document.getElementById('filterStatus')?.value || 'all';
@@ -743,8 +744,13 @@
         }
 
         window.goToFormTab = () => {
-            resetForm();
-            switchTab('tab-form');
+            const mine = getMyCandidate();
+            if (mine) {
+                window.editCandidate(mine.id);
+            } else {
+                resetForm();
+                switchTab('tab-form');
+            }
         };
 
         function resetForm() {
@@ -850,7 +856,18 @@
 
         function bindEvents() {
             document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+                btn.addEventListener('click', () => {
+                    const tabId = btn.getAttribute('data-tab');
+                    if (tabId === 'tab-form') {
+                        window.goToFormTab();
+                    } else {
+                        switchTab(tabId);
+                    }
+                });
+            });
+
+            document.getElementById('btnQuickAdd')?.addEventListener('click', () => {
+                window.goToFormTab();
             });
 
             document.getElementById('btnQuickAdd')?.addEventListener('click', () => {
@@ -915,8 +932,14 @@
                 }
 
                 const editId = document.getElementById('editId').value.trim();
-                const existing = editId ? candidates.find(x => x.id === editId) : null;
-                const docId = editId || ('cand_' + currentUser.uid + '_' + Date.now());
+                const mine = getMyCandidate();
+                const existing = editId ? candidates.find(x => x.id === editId) : mine;
+
+                if (!editId && mine) {
+                    showToast('Zaten bir kaydınız var. Sadece mevcut kaydınızı düzenleyebilirsiniz.', 'info');
+                }
+
+                const docId = existing ? existing.id : ('cand_' + currentUser.uid);
 
                 const payload = {
                     id: docId,
