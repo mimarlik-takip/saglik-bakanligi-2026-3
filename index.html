@@ -248,7 +248,7 @@
     <!-- ALT BİLGİ -->
     <footer class="bg-white border-t border-slate-200 py-4 mt-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
-            KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü (Mimarlık - 4747) • Veriler tüm katılımcılarla canlı olarak paylaşılır.
+            KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü (Mimarlık - 4747) • Veriler tüm katılımcılarla canlı olarak paylaşılır. • Kayıt silme talepleri için yöneticiyle iletişime geçiniz.
         </div>
     </footer>
 
@@ -563,6 +563,7 @@
             renderPositionsTable();
         }
 
+        function getMyCandidate() {
             const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
             const filter = document.getElementById('filterStatus')?.value || 'all';
 
@@ -634,6 +635,11 @@
                 return;
             }
 
+            const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
+            const filter = document.getElementById('filterStatus')?.value || 'all';
+            const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
+            const filter = document.getElementById('filterStatus')?.value || 'all';
+
             tbody.innerHTML = POSITIONS.map(p => {
                 const st = posStats[p.kod] || { placed: [] };
                 const placedCount = st.placed.length;
@@ -650,9 +656,9 @@
                         <td class="py-3 px-4">
                             <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">${escapeHtml(p.istihdam)}</span>
                         </td>
-                        <td class="py-3 px-4 text-center font-bold text-slate-800">${p.kontenjan}</td>
-                        <td class="py-3 px-4 text-center ${fullBadge}">${placedCount}</td>
-                        <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">${minScore}</td>
+                        <td class="py-3 px-4 text-center font-semibold text-slate-700">${p.kontenjan}</td>
+                        <td class="py-3 px-4 text-center ${fullBadge}">${placedCount} / ${p.kontenjan}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-slate-800">${minScore}</td>
                     </tr>
                 `;
             }).join('');
@@ -805,8 +811,8 @@
                 showToast('Diğer adayların tercihlerini görmek için önce en az 1 tercih ekleyin.', 'error');
                 return;
             }
-            const r = simResults.find(x => x.id === id);
-            if (!r) return;
+
+            tbody.innerHTML = POSITIONS.map(p => {
 
             document.getElementById('prefsModalTitle').textContent = `${r.name} (#${r.simRank})`;
             document.getElementById('prefsModalSubtitle').textContent = `KPSS P3: ${Number(r.score).toFixed(5)} • Branş Sıra: ${r.rank || '-'} • Tercih Sayısı: ${r.noPref ? 0 : (r.prefs || []).length}`;
@@ -868,11 +874,6 @@
 
             document.getElementById('btnQuickAdd')?.addEventListener('click', () => {
                 window.goToFormTab();
-            });
-
-            document.getElementById('btnQuickAdd')?.addEventListener('click', () => {
-                resetForm();
-                switchTab('tab-form');
             });
 
             document.getElementById('btnCancelEdit')?.addEventListener('click', () => {
