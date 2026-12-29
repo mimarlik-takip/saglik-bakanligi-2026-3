@@ -139,6 +139,9 @@
                         <input id="togglePrevAppointed" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer">
                         Atananları Göster
                     </label>
+                    <button id="btnMigrateFallback" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+                        Eski Kayıtları Geri Yükle
+                    </button>
                 </div>
                 <button id="btnExportCSV" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
                     Excel / CSV İndir
@@ -295,7 +298,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // Firebase Yapılandırması (mimarlik-atama)
         const firebaseConfig = {
@@ -308,7 +311,8 @@
             measurementId: "G-MQLWNYS9EJ"
         };
 
-        const COLLECTION_NAME = "saglik_2026_3_mimarlik";
+        const COLLECTION_NAME = "candidates";
+        const FALLBACK_COLLECTIONS = ["saglik_2026_3_mimarlik", "mimarlik_2026_3", "preferences"];
         const MAX_PREFS = 30;
 
         // 2026/3 Sağlık Bakanlığı Mimarlık (4747) Kadroları (31 Kadro, 36 Kontenjan)
@@ -390,6 +394,8 @@
         let app, auth, db;
         let currentUser = null;
         let candidates = [];
+        let fallbackCandidates = [];
+        let fallbackSourceCol = '';
         let simResults = [];
         let posStats = {};
         let currentPrefs = Array(MAX_PREFS).fill("");
@@ -540,16 +546,53 @@
 
         function listenToCandidates() {
             const colRef = collection(db, COLLECTION_NAME);
-            onSnapshot(colRef, (snapshot) => {
+            let fallbackChecked = false;
+            onSnapshot(colRef, async (snapshot) => {
                 const list = [];
                 snapshot.forEach(d => {
                     list.push({ id: d.id, ...d.data() });
                 });
                 candidates = list;
+                fallbackCandidates = [];
+                fallbackSourceCol = '';
+
+                const migrateBtn = document.getElementById('btnMigrateFallback');
+                if (migrateBtn) migrateBtn.classList.add('hidden');
+
+                if (candidates.length === 0 && !fallbackChecked) {
+                    fallbackChecked = true;
+                    for (const altCol of FALLBACK_COLLECTIONS) {
+                        try {
+                            const snap = await getDocs(collection(db, altCol));
+                            if (!snap.empty) {
+                                const altList = [];
+                                snap.forEach(d => altList.push({ id: d.id, ...d.data() }));
+                                fallbackCandidates = altList;
+                                fallbackSourceCol = altCol;
+                                candidates = altList;
+                                setConnectionStatus('connected', `Yedek Aktif (${altCol}: ${snap.size})`);
+                                showToast(`"${altCol}" koleksiyonunda ${snap.size} kayıt bulundu.`, 'info');
+                                if (migrateBtn) {
+                                    migrateBtn.textContent = `Eski Kayıtları Geri Yükle (${altList.length})`;
+                                    migrateBtn.classList.remove('hidden');
+                                }
+                                break;
+                            }
+                        } catch (e) {
+                            console.warn('Fallback check skipped:', altCol, e?.code || e);
+                        }
+                    }
+                    if (!fallbackSourceCol) {
+                        setConnectionStatus('connected', 'Bağlı (0 Kayıt)');
+                    }
+                } else if (candidates.length > 0) {
+                    setConnectionStatus('connected', `Canlı (${candidates.length} Kayıt)`);
+                }
                 runSimulation();
             }, (err) => {
                 console.error('Snapshot error:', err);
                 setConnectionStatus('error', 'Veri Okuma Hatası');
+                showToast('Firestore okuma izni hatası: ' + (err.code || err.message), 'error');
             });
         }
 
@@ -579,28 +622,47 @@
             const tbody = document.getElementById('resultsTableBody');
             if (!tbody) return;
 
+            const showPrev = document.getElementById('togglePrevAppointed')?.checked ?? true;
+
             if (!isUserUnlocked()) {
+                const prevPreviewRows = showPrev ? PREV_APPOINTED.slice(0, 10).map((p, i) => `
+                    <tr class="bg-slate-50/80 text-slate-500 italic">
+                        <td class="py-2.5 px-4 font-mono text-xs">${i + 1}</td>
+                        <td class="py-2.5 px-4 font-medium">${escapeHtml(p.name || '—')}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs">${Number(p.score).toFixed(4)}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs font-semibold">${p.rank ?? '-'}</td>
+                        <td class="py-2.5 px-4 text-xs">—</td>
+                        <td class="py-2.5 px-4 text-xs">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 not-italic font-semibold">
+                                Önceki Alım Atandı
+                            </span>
+                            ${p.note ? `<span class="ml-1.5 text-[11px] not-italic">${escapeHtml(p.note)}</span>` : ''}
+                        </td>
+                        <td class="py-2.5 px-4 text-right text-xs">🔒</td>
+                    </tr>
+                `).join('') : '';
+
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="7" class="py-12 px-4 text-center">
-                            <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 shadow-sm">
-                                <div class="text-3xl mb-2">🔒</div>
-                                <h3 class="text-base font-bold text-slate-900">Sonuçlar Kilitli</h3>
-                                <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
-                                    Canlı sıralamayı ve yerleşenleri görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
+                        <td colspan="7" class="py-8 px-4 text-center">
+                            <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-5 shadow-sm">
+                                <div class="text-2xl mb-1.5">🔒</div>
+                                <h3 class="text-base font-bold text-slate-900">Aday Sonuçları Kilitli</h3>
+                                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                                    Canlı sıralamayı ve adayları görebilmek için en az 1 geçerli tercih eklemeniz gerekir. Önceki alımda atananların önizlemesi aşağıda listelenmiştir.
                                 </p>
-                                <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
+                                <button type="button" onclick="window.goToFormTab()" class="mt-3.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
                                     + Tercih Listemi Ekle ve Kilidi Aç
                                 </button>
                             </div>
                         </td>
-                    </tr>`;
+                    </tr>
+                    ${prevPreviewRows}`;
                 return;
             }
 
             const q = (document.getElementById('searchResults')?.value || '').trim().toLowerCase();
             const statusFilter = document.getElementById('filterStatus')?.value || 'all';
-            const showPrev = document.getElementById('togglePrevAppointed')?.checked ?? true;
 
             const prevRows = showPrev ? PREV_APPOINTED.map(p => ({
                 ...p,
@@ -962,12 +1024,25 @@
             document.getElementById('filterStatus')?.addEventListener('change', renderResultsTable);
             document.getElementById('togglePrevAppointed')?.addEventListener('change', renderResultsTable);
 
-            document.getElementById('btnCancelDelete')?.addEventListener('click', closeDeleteModal);
-            document.getElementById('btnConfirmDelete')?.addEventListener('click', async () => {
-                if (!pendingDeleteId) return;
-                const ok = await deleteCandidateFromCloud(pendingDeleteId);
-                if (ok) showToast('Kayıt silindi.', 'success');
-                closeDeleteModal();
+            document.getElementById('btnMigrateFallback')?.addEventListener('click', async () => {
+                if (!fallbackCandidates.length || !currentUser) return;
+                const btn = document.getElementById('btnMigrateFallback');
+                btn.disabled = true;
+                btn.textContent = 'Geri yükleniyor...';
+                let okCount = 0;
+                for (const item of fallbackCandidates) {
+                    const payload = {
+                        ...item,
+                        id: item.id || ('cand_' + crypto.randomUUID()),
+                        score: Number(item.score) || 0,
+                        prefs: Array.isArray(item.prefs) ? item.prefs : [],
+                        ownerUid: item.ownerUid || currentUser.uid,
+                        updatedAt: new Date().toISOString()
+                    };
+                    if (await saveCandidateToCloud(payload)) okCount++;
+                }
+                btn.disabled = false;
+                showToast(`${okCount} eski kayıt "${COLLECTION_NAME}" koleksiyonuna geri yüklendi.`, 'success');
             });
 
             document.getElementById('btnClosePrefsModal')?.addEventListener('click', closePrefsModal);
