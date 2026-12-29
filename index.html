@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-        body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.5; letter-spacing: -0.01em; }
+        body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.45; letter-spacing: -0.005em; }
         .font-mono { font-variant-numeric: tabular-nums; }
         .tab-active {
             background-color: #0f172a;
@@ -144,17 +144,17 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-slate-50 text-slate-600 text-xs sm:text-sm uppercase tracking-wider border-b border-slate-200">
-                            <th class="py-3.5 px-4 font-bold">Sıra</th>
-                            <th class="py-3.5 px-4 font-bold">Aday (Ad / Rumuz)</th>
-                            <th class="py-3.5 px-4 font-bold">KPSS Puanı</th>
-                            <th class="py-3.5 px-4 font-bold">Branş Sıra</th>
-                            <th class="py-3.5 px-4 font-bold">Tercih Sayısı</th>
-                            <th class="py-3.5 px-4 font-bold">Durum / Yerleştiği Kadro</th>
-                            <th class="py-3.5 px-4 font-bold text-right">İşlem</th>
+                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3 px-4 font-bold whitespace-nowrap">Sıra</th>
+                            <th class="py-3 px-4 font-bold">Aday (Ad / Rumuz)</th>
+                            <th class="py-3 px-4 font-bold whitespace-nowrap">KPSS Puanı</th>
+                            <th class="py-3 px-4 font-bold whitespace-nowrap">Branş Sıra</th>
+                            <th class="py-3 px-4 font-bold whitespace-nowrap">Tercih Sayısı</th>
+                            <th class="py-3 px-4 font-bold">Durum / Yerleştiği Kadro</th>
+                            <th class="py-3 px-4 font-bold text-right whitespace-nowrap">İşlem</th>
                         </tr>
                     </thead>
-                    <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-[15px]">
+                    <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-sm">
                         <tr>
                             <td colspan="7" class="py-12 text-center text-slate-400">
                                 Henüz kayıtlı aday bulunmuyor. İlk tercih listesini eklemek için sağ üstteki <b>"+ Yeni Tercih Listesi Ekle"</b> butonuna tıklayın.
@@ -642,7 +642,7 @@
                 const statusBadge = r.noPref
                     ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">Tercih Yapmayacağım</span>`
                     : r.placedPos
-                        ? `<div class="leading-snug"><div class="text-xs sm:text-sm font-bold text-emerald-700">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-[11px] font-mono text-slate-400 mt-0.5">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
+                        ? `<div class="leading-snug"><div class="text-sm font-bold text-emerald-700">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-xs font-mono text-slate-400 mt-0.5">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
                         : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800">Boşta Kaldı</span>`;
 
                 const actions = `
@@ -656,15 +656,15 @@
 
                 return `
                     <tr class="hover:bg-slate-50 transition ${isMine ? 'bg-amber-50/70 font-extrabold' : ''}">
-                        <td class="py-3.5 px-4 font-mono text-xs sm:text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-600'}">#${i + 1}</td>
-                        <td class="py-3.5 px-4 text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-900'}">
+                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-600'}">#${i + 1}</td>
+                        <td class="py-3 px-4 text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-900'}">
                             ${escapeHtml(r.name)}
                         </td>
-                        <td class="py-3.5 px-4 font-mono text-xs sm:text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}">${Number(r.score).toFixed(5)}</td>
-                        <td class="py-3.5 px-4 font-mono text-xs sm:text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.rank ?? '-'}</td>
-                        <td class="py-3.5 px-4 font-mono text-xs sm:text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.noPref ? '-' : (r.prefs || []).length}</td>
-                        <td class="py-3.5 px-4">${statusBadge}</td>
-                        <td class="py-3.5 px-4 text-right">${actions}</td>
+                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}">${Number(r.score).toFixed(5)}</td>
+                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.rank ?? '-'}</td>
+                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.noPref ? '-' : (r.prefs || []).length}</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${actions}</td>
                     </tr>
                 `;
             }).join('');
