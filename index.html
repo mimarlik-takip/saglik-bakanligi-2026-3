@@ -207,115 +207,376 @@
                     <p id="noPrefLockedHint" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 -mt-3">
                         Kilidi daha önce tercih girerek açtığınız için <b>"Tercih yapmayacağım"</b> seçeneğine geri dönemezsiniz; sadece tercihlerinizi düzenleyebilirsiniz.
                     </p>
-                                <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
-                                    + Tercih Listemi Ekle ve Kilidi Aç
-                                </button>
+
+                    <div id="prefSectionWrapper" class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">Tercih Sıralamanız (En Fazla 30 Tercih)</h3>
+                                <p class="text-xs text-slate-500">Satırları sürükleyip bırakarak sıralamayı değiştirebilirsiniz.</p>
                             </div>
-                        </td>
-                    </tr>`;
-                return;
-            }
+                            <button type="button" id="btnResetForm" class="text-xs font-semibold text-rose-600 hover:underline">
+                                Formu Temizle
+                            </button>
+                        </div>
+                        <div id="prefRowsContainer" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+                    </div>
 
-            const q = (document.getElementById('searchResults')?.value || '').toLowerCase().trim();
-            const filter = document.getElementById('filterStatus')?.value || 'all';
-            const showPrev = document.getElementById('togglePrevAppointed')?.checked ?? true;
+                    <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                        <button type="submit" id="btnSubmitForm" class="px-6 py-3 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">
+                            Canlı Listeye Kaydet
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
 
-            const combined = [...simResults];
-            if (showPrev || filter === 'prev_appointed') {
-                PREV_APPOINTED.forEach(p => {
-                    combined.push({
-                        ...p,
-                        isPrevAppointed: true,
-                        simRank: '-',
-                        placedPos: null,
-                        prefOrder: null
-                    });
-                });
-            }
-
-            combined.sort((a, b) => {
-                const rA = a.rank || 999999;
-                const rB = b.rank || 999999;
-                if (rA !== rB) return rA - rB;
-                return b.score - a.score;
-            });
-
-            const filtered = combined.filter(r => {
-                if (filter === 'prev_appointed') {
-                    if (!r.isPrevAppointed) return false;
-                } else {
-                    if (r.isPrevAppointed && !showPrev) return false;
-                    if (filter === 'placed' && !r.placedPos) return false;
-                    if (filter === 'unplaced' && (r.placedPos || r.isPrevAppointed)) return false;
-                }
-                if (!q) return true;
-                const hay = [
-                    r.name,
-                    r.note,
-                    r.placedPos?.il,
-                    r.placedPos?.kurum,
-                    r.placedPos?.kod
-                ].filter(Boolean).join(' ').toLowerCase();
-                return hay.includes(q);
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Eşleşen aday bulunamadı.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(r => {
-                if (r.isPrevAppointed) {
-                    return `
-                        <tr class="bg-slate-100/70 text-slate-400 border-b border-slate-100">
-                            <td class="py-2.5 px-4 font-medium text-xs">Atandı</td>
-                            <td class="py-2.5 px-4 font-semibold">${escapeHtml(r.name)}</td>
-                            <td class="py-2.5 px-4 font-mono font-semibold">${Number(r.score).toFixed(5)}</td>
-                            <td class="py-2.5 px-4">${r.rank || '-'}</td>
-                            <td class="py-2.5 px-4">-</td>
-                            <td class="py-2.5 px-4">
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 text-slate-500">
-                                    ${escapeHtml(r.note)}
-                                </span>
-                            </td>
-                            <td class="py-2.5 px-4 text-right text-[11px] italic">Önceki Alım</td>
+        <!-- SEKME 3: KADRO ANALİZİ -->
+        <section id="tab-positions" class="tab-panel hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50/50">
+                <h2 class="text-sm font-bold text-slate-900">Kadro Bazlı Yerleştirme ve Tahmini Taban Puanlar</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Canlı simülasyon sonuçlarına göre her kadronun doluluk oranı ve en düşük yerleşen puanı gösterilir.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3 px-4 font-semibold">Kadro Kodu</th>
+                            <th class="py-3 px-4 font-semibold">Kurum</th>
+                            <th class="py-3 px-4 font-semibold">İl / İlçe</th>
+                            <th class="py-3 px-4 font-semibold">İstihdam</th>
+                            <th class="py-3 px-4 font-semibold text-center">Kontenjan</th>
+                            <th class="py-3 px-4 font-semibold text-center">Yerleşen</th>
+                            <th class="py-3 px-4 font-semibold text-right">Taban Puan</th>
                         </tr>
-                    `;
-                }
+                    </thead>
+                    <tbody id="positionsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
-                const isOwner = currentUser && r.ownerUid && r.ownerUid === currentUser.uid;
-                const statusBadge = r.noPref
-                    ? `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">Tercih Yapmayacağım</span>`
-                    : (r.placedPos
-                        ? `<div class="flex flex-col">
-                             <span class="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
-                               ✅ ${r.prefOrder}. Tercih: ${r.placedPos.il} - ${r.placedPos.kurum}
-                             </span>
-                             <span class="text-[11px] text-slate-400">Kadro: ${r.placedPos.kod}</span>
-                           </div>`
-                        : `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Boşta Kaldı</span>`);
+    <!-- ALT BİLGİ (FOOTER) -->
+    <footer class="mt-auto py-5 border-t border-slate-200 bg-white text-center text-xs text-slate-500">
+        KPSS 2026/3 Sağlık Bakanlığı Atama Simülatörü (Mimarlık - 4747) • Veriler tüm katılımcılarla canlı olarak paylaşılır. • Kayıt silme talepleri için yöneticiyle iletişime geçiniz.
+    </footer>
 
-                const actionButtons = isOwner
-                    ? `<button onclick="event.stopPropagation(); window.openPrefsModal('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-800 mr-1">Tercihler</button>
-                       <button onclick="event.stopPropagation(); window.editCandidate('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Düzenle</button>`
-                    : `<button onclick="event.stopPropagation(); window.openPrefsModal('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Tercihleri Gör</button>`;
+    <!-- TOAST BİLDİRİMİ -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-xl transition"></div>
 
-                return `
-                    <tr onclick="window.openPrefsModal('${r.id}')" class="hover:bg-slate-50 transition cursor-pointer" title="Tüm tercihlerini görmek için tıklayın">
-                        <td class="py-3 px-4 font-bold text-slate-500">#${r.simRank}</td>
-                        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
-                        <td class="py-3 px-4 font-mono font-bold text-slate-800">${Number(r.score).toFixed(5)}</td>
-                        <td class="py-3 px-4 text-slate-500">${r.rank || '-'}</td>
-                        <td class="py-3 px-4 text-slate-500">${r.noPref ? '-' : (r.prefs || []).length}</td>
-                        <td class="py-3 px-4">${statusBadge}</td>
-                        <td class="py-3 px-4 text-right whitespace-nowrap">${actionButtons}</td>
-                    </tr>
-                `;
-            }).join('');
+    <!-- SİLME ONAY MODALI -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 class="text-base font-bold text-slate-900">Kaydı Silmek İstediğinize Emin Misiniz?</h3>
+            <p class="text-xs text-slate-600 mt-1.5">Bu işlem geri alınamaz ve kaydınız canlı listeden kaldırılır.</p>
+            <div class="flex justify-end gap-2 mt-5">
+                <button id="btnCancelDelete" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Vazgeç</button>
+                <button id="btnConfirmDelete" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TERCİH DETAY MODALI -->
+    <div id="prefsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex items-start justify-between gap-3 bg-slate-50">
+                <div>
+                    <h3 id="prefsModalTitle" class="text-base font-bold text-slate-900">Aday Tercihleri</h3>
+                    <p id="prefsModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button id="btnClosePrefsModal" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-900 font-bold">✕</button>
+            </div>
+            <div id="prefsModalBody" class="p-4 sm:p-5 overflow-y-auto space-y-2"></div>
+            <div class="p-3 sm:p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+                <button id="btnClosePrefsModalBottom" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // Firebase Yapılandırması (mimarlik-atama)
+        const firebaseConfig = {
+            apiKey: "AIzaSyASuGvquuUNhlQN-z9sXC6oG8rtqn0TrFE",
+            authDomain: "mimarlik-atama.firebaseapp.com",
+            projectId: "mimarlik-atama",
+            storageBucket: "mimarlik-atama.firebasestorage.app",
+            messagingSenderId: "633012460066",
+            appId: "1:633012460066:web:5955306c73a33eda70c87b",
+            measurementId: "G-MQLWNYS9EJ"
+        };
+
+        const COLLECTION_NAME = "saglik_2026_3_mimarlik";
+        const MAX_PREFS = 30;
+
+        // 2026/3 Sağlık Bakanlığı Mimarlık (4747) Kadroları (31 Kadro, 36 Kontenjan)
+        const POSITIONS = [
+            { kod: "30001", kurum: "İl Sağlık Müdürlüğü", il: "Adana", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30002", kurum: "İl Sağlık Müdürlüğü", il: "Ankara", ilce: "", kontenjan: 2, istihdam: "4/B Sözleşmeli" },
+            { kod: "30003", kurum: "İl Sağlık Müdürlüğü", il: "Antalya", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30004", kurum: "İl Sağlık Müdürlüğü", il: "Aydın", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30005", kurum: "İl Sağlık Müdürlüğü", il: "Balıkesir", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30006", kurum: "İl Sağlık Müdürlüğü", il: "Bursa", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30007", kurum: "İl Sağlık Müdürlüğü", il: "Denizli", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30008", kurum: "İl Sağlık Müdürlüğü", il: "Diyarbakır", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30009", kurum: "İl Sağlık Müdürlüğü", il: "Eskişehir", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30010", kurum: "İl Sağlık Müdürlüğü", il: "Gaziantep", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30011", kurum: "İl Sağlık Müdürlüğü", il: "Hatay", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30012", kurum: "İl Sağlık Müdürlüğü", il: "İstanbul", ilce: "", kontenjan: 4, istihdam: "4/B Sözleşmeli" },
+            { kod: "30013", kurum: "İl Sağlık Müdürlüğü", il: "İzmir", ilce: "", kontenjan: 2, istihdam: "4/B Sözleşmeli" },
+            { kod: "30014", kurum: "İl Sağlık Müdürlüğü", il: "Kahramanmaraş", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30015", kurum: "İl Sağlık Müdürlüğü", il: "Kayseri", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30016", kurum: "İl Sağlık Müdürlüğü", il: "Kocaeli", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30017", kurum: "İl Sağlık Müdürlüğü", il: "Konya", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30018", kurum: "İl Sağlık Müdürlüğü", il: "Malatya", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30019", kurum: "İl Sağlık Müdürlüğü", il: "Manisa", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30020", kurum: "İl Sağlık Müdürlüğü", il: "Mersin", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30021", kurum: "İl Sağlık Müdürlüğü", il: "Muğla", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30022", kurum: "İl Sağlık Müdürlüğü", il: "Ordu", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30023", kurum: "İl Sağlık Müdürlüğü", il: "Sakarya", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30024", kurum: "İl Sağlık Müdürlüğü", il: "Samsun", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30025", kurum: "İl Sağlık Müdürlüğü", il: "Şanlıurfa", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30026", kurum: "İl Sağlık Müdürlüğü", il: "Tekirdağ", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30027", kurum: "İl Sağlık Müdürlüğü", il: "Trabzon", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30028", kurum: "İl Sağlık Müdürlüğü", il: "Van", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30029", kurum: "İl Sağlık Müdürlüğü", il: "Erzurum", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30030", kurum: "İl Sağlık Müdürlüğü", il: "Sivas", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" },
+            { kod: "30031", kurum: "İl Sağlık Müdürlüğü", il: "Elazığ", ilce: "", kontenjan: 1, istihdam: "4/B Sözleşmeli" }
+        ];
+
+        // Daha önceki alımlarda (2026/2 Merkezi vb.) atanan adaylar
+        const PREV_APPOINTED = [
+            { id: 'prev_2', name: 'F. K.', rank: 2, score: 96.942, note: '2026/2 Merkezi Tapu ve Kadastro Ankara' },
+            { id: 'prev_3', name: 'F. G.', rank: 3, score: 96.427, note: '2026/2 Merkezi Tapu ve Kadastro Ankara' },
+            { id: 'prev_6', name: 'M. T.', rank: 6, score: 95.4, note: '2026/2 Merkezi ÇŞB Konya' },
+            { id: 'prev_8', name: '', rank: 8, score: 95.238, note: '2026/2 Merkezi ÇŞB İzmir' },
+            { id: 'prev_10', name: '', rank: 10, score: 94.776, note: '2026/2 Merkezi ÇŞB Rize' },
+            { id: 'prev_11', name: '', rank: 11, score: 94.773, note: '2026/2 Merkezi ÇŞB Bursa' },
+            { id: 'prev_13', name: 'H. E. P.', rank: 13, score: 94.729, note: '2026/2 Merkezi ÇŞB Kahramanmaraş' },
+            { id: 'prev_14', name: 'Z. D.', rank: 14, score: 94.492, note: '2026/2 Merkezi ÇŞB Eskişehir' },
+            { id: 'prev_15', name: '', rank: 15, score: 94.421, note: '2026/2 Merkezi ÇŞB Siirt' },
+            { id: 'prev_16', name: '', rank: 16, score: 94.289, note: '2026/2 Merkezi ÇŞB İstanbul' },
+            { id: 'prev_17', name: 'M. Ö.', rank: 17, score: 94.167, note: '2026/2 Merkezi Tapu ve Kadastro Ankara' },
+            { id: 'prev_20', name: 'K. İ. A.', rank: 20, score: 93.9, note: '2026/2 Merkezi Tapu ve Kadastro Ankara' },
+            { id: 'prev_21', name: 'S. B.', rank: 21, score: 93.817, note: '2026/2 Merkezi Tapu ve Kadastro Ankara' },
+            { id: 'prev_24', name: 'S. A.', rank: 24, score: 93.726, note: '2026/2 Merkezi ÇŞB Antalya' },
+            { id: 'prev_28', name: 'E. Y.', rank: 28, score: 93.54, note: '2026/2 Merkezi ÇŞB Aydın' },
+            { id: 'prev_29', name: 'B. Ö.', rank: 29, score: 93.51, note: '2026/2 Merkezi ÇŞB Balıkesir' },
+            { id: 'prev_30', name: '', rank: 30, score: 93.472, note: '2026/2 Merkezi Ankara Sosyal Bilimler Üni.' },
+            { id: 'prev_34', name: 'Ş.', rank: 34, score: 93.319, note: '2026/2 Merkezi ÇŞB Çorum' },
+            { id: 'prev_37', name: 'M. E.', rank: 37, score: 92.994, note: '2026/2 Merkezi ÇŞB Iğdır' },
+            { id: 'prev_38', name: 'A. Ç.', rank: 38, score: 92.94, note: '2026/2 Merkezi ÇŞB İstanbul' },
+            { id: 'prev_43', name: 'A.', rank: 43, score: 92.53, note: '2026/2 Merkezi ÇŞB İstanbul?' },
+            { id: 'prev_44', name: 'S. K.', rank: 44, score: 92.479, note: '2026/2 Merkezi ÇŞB İstanbul' },
+            { id: 'prev_45', name: 'F. N. T.', rank: 45, score: 92.466, note: '2026/2 Merkezi ÇŞB Burdur' },
+            { id: 'prev_46', name: 'H. C.', rank: 46, score: 92.448, note: '2026/2 Merkezi ÇŞB Gaziantep' },
+            { id: 'prev_48', name: 'Ö. A.', rank: 48, score: 92.367, note: '2026/2 Merkezi ÇŞB Kastamonu' },
+            { id: 'prev_54', name: 'B.', rank: 54, score: 92.184, note: '2026/2 Merkezi ÇŞB İstanbul' },
+            { id: 'prev_72', name: 'E. B.', rank: 72, score: 91.64, note: '2026/2 Merkezi ÇŞB Şanlıurfa' },
+            { id: 'prev_76', name: '', rank: 76, score: 97.578, note: '2026/2 Merkezi ÇŞB Tunceli' },
+            { id: 'prev_80', name: 'G. K.', rank: 80, score: 91.51, note: '2026/2 Merkezi ÇŞB Ardahan' },
+            { id: 'prev_87', name: '', rank: 87, score: 91.309, note: '2026/2 Merkezi ÇŞB Hatay' },
+            { id: 'prev_92', name: 'E. D.', rank: 92, score: 91.18, note: '2026/2 Merkezi Antakya Belediyesi' },
+            { id: 'prev_93', name: 'N. M.', rank: 93, score: 91.167, note: '2026/2 Merkezi ÇŞB Bingöl' },
+            { id: 'prev_114', name: 'G. G.', rank: 114, score: 90.8861, note: '2026/2 Merkezi Küçükçekmece Belediyesi' },
+            { id: 'prev_138', name: 'R. B.', rank: 138, score: 90.601, note: 'Malazgirt Belediyesi' },
+            { id: 'prev_144', name: 'Z.', rank: 144, score: 90.475, note: '2026/2 Merkezi Van Erciş Belediyesi' },
+            { id: 'prev_148', name: 'Ç. Y.', rank: 148, score: 90.428, note: '2026/2 Merkezi Antakya Belediyesi?' },
+            { id: 'prev_150', name: 'D. Ö.', rank: 150, score: 90.408, note: '2026/2 Merkezi Antakya Belediyesi' }
+        ];
+
+        let app, auth, db;
+        let currentUser = null;
+        let candidates = [];
+        let simResults = [];
+        let posStats = {};
+        let currentPrefs = Array(MAX_PREFS).fill("");
+        let draggedPrefIndex = null;
+        let pendingDeleteId = null;
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
 
-        function renderPositionsTable() {
-            const tbody = document.getElementById('positionsTableBody');
+        function parseScore(val) {
+            const clean = String(val || '').replace(',', '.').trim();
+            return parseFloat(clean);
+        }
+
+        function showToast(msg, type = 'info') {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = 'fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-xl transition';
+            if (type === 'success') el.classList.add('bg-emerald-600');
+            else if (type === 'error') el.classList.add('bg-rose-600');
+            else el.classList.add('bg-slate-900');
+            setTimeout(() => el.classList.add('hidden'), 3200);
+        }
+
+        function setConnectionStatus(status, text) {
+            const el = document.getElementById('connectionStatus');
+            if (!el) return;
+            if (status === 'connected') {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> ${text}`;
+            } else if (status === 'error') {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> ${text}`;
+            } else {
+                el.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> ${text}`;
+            }
+        }
+
+        function getMyCandidate() {
+            if (!currentUser) return null;
+            return candidates.find(c => c.ownerUid === currentUser.uid) || null;
+        }
+
+        function isUserUnlocked() {
+            const mine = getMyCandidate();
+            return Boolean(mine && !mine.noPref && Array.isArray(mine.prefs) && mine.prefs.filter(Boolean).length > 0);
+        }
+
+        function updateQuickAddButton() {
+            const btn = document.getElementById('btnQuickAdd');
+            if (!btn) return;
+            btn.textContent = getMyCandidate() ? '✏️ Tercih Listemi Düzenle' : '+ Yeni Tercih Listesi Ekle';
+        }
+
+        function updateStatsUI() {
+            const totalQuota = POSITIONS.reduce((sum, p) => sum + p.kontenjan, 0);
+            const activeCandidates = simResults.filter(r => !r.noPref);
+            const placedCount = activeCandidates.filter(r => Boolean(r.placedPos)).length;
+            const unplacedCount = activeCandidates.length - placedCount;
+            const fillRate = totalQuota > 0 ? Math.round((placedCount / totalQuota) * 100) : 0;
+
+            document.getElementById('statTotalCandidates').textContent = candidates.length;
+            document.getElementById('statTotalQuota').textContent = totalQuota;
+            document.getElementById('statPlaced').textContent = placedCount;
+            document.getElementById('statFillRate').textContent = `Doluluk: %${fillRate}`;
+            document.getElementById('statUnplaced').textContent = unplacedCount;
+            document.getElementById('statEmptyQuota').textContent = `Boş kontenjan: ${Math.max(0, totalQuota - placedCount)}`;
+        }
+
+        function runSimulation() {
+            posStats = {};
+            POSITIONS.forEach(p => {
+                posStats[p.kod] = { ...p, placed: [] };
+            });
+
+            const sorted = [...candidates].sort((a, b) => {
+                const sDiff = Number(b.score) - Number(a.score);
+                if (Math.abs(sDiff) > 1e-9) return sDiff;
+                return (a.rank || 999999) - (b.rank || 999999);
+            });
+
+            simResults = sorted.map((c, idx) => {
+                let placedPos = null;
+                let prefOrder = null;
+
+                if (!c.noPref && Array.isArray(c.prefs)) {
+                    for (let i = 0; i < c.prefs.length; i++) {
+                        const kod = c.prefs[i];
+                        const pos = posStats[kod];
+                        if (pos && pos.placed.length < pos.kontenjan) {
+                            pos.placed.push(c);
+                            placedPos = pos;
+                            prefOrder = i + 1;
+                            break;
+                        }
+                    }
+                }
+
+                return {
+                    ...c,
+                    simRank: idx + 1,
+                    placedPos,
+                    prefOrder
+                };
+            });
+
+            updateQuickAddButton();
+            updateStatsUI();
+            renderResultsTable();
+            renderPositionsTable();
+        }
+
+        async function initFirebase() {
+            try {
+                if (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes('EXAMPLE')) {
+                    setConnectionStatus('error', 'API Anahtarı Gerekli');
+                    showToast('Firebase apiKey alanını kendi projenizdeki anahtarla güncelleyin.', 'error');
+                    return;
+                }
+                setConnectionStatus('connecting', 'Bağlanıyor...');
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        setConnectionStatus('connected', 'Canlı Bağlantı Aktif');
+                        listenToCandidates();
+                    }
+                });
+
+                await signInAnonymously(auth);
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                setConnectionStatus('error', 'Bağlantı Hatası');
+                showToast('Veritabanına bağlanılamadı.', 'error');
+            }
+        }
+
+        function listenToCandidates() {
+            const colRef = collection(db, COLLECTION_NAME);
+            onSnapshot(colRef, (snapshot) => {
+                const list = [];
+                snapshot.forEach(d => {
+                    list.push({ id: d.id, ...d.data() });
+                });
+                candidates = list;
+                runSimulation();
+            }, (err) => {
+                console.error('Snapshot error:', err);
+                setConnectionStatus('error', 'Veri Okuma Hatası');
+            });
+        }
+
+        async function saveCandidateToCloud(payload) {
+            try {
+                await setDoc(doc(db, COLLECTION_NAME, payload.id), payload);
+                return true;
+            } catch (err) {
+                console.error('Save error:', err);
+                showToast('Kayıt sırasında hata oluştu.', 'error');
+                return false;
+            }
+        }
+
+        async function deleteCandidateFromCloud(id) {
+            try {
+                await deleteDoc(doc(db, COLLECTION_NAME, id));
+                return true;
+            } catch (err) {
+                console.error('Delete error:', err);
+                showToast('Silme sırasında hata oluştu.', 'error');
+                return false;
+            }
+        }
+
+        function renderResultsTable() {
+            const tbody = document.getElementById('resultsTableBody');
             if (!tbody) return;
 
             if (!isUserUnlocked()) {
@@ -324,9 +585,9 @@
                         <td colspan="7" class="py-12 px-4 text-center">
                             <div class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 shadow-sm">
                                 <div class="text-3xl mb-2">🔒</div>
-                                <h3 class="text-base font-bold text-slate-900">Kadro Analizi Kilitli</h3>
+                                <h3 class="text-base font-bold text-slate-900">Sonuçlar Kilitli</h3>
                                 <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
-                                    Tahmini taban puanları ve yerleşen sayılarını görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
+                                    Canlı sıralamayı ve yerleşenleri görebilmek için en az 1 geçerli tercih eklemeniz gerekir. <b>"Tercih yapmayacağım"</b> seçeneği ile kilit açılmaz.
                                 </p>
                                 <button type="button" onclick="window.goToFormTab()" class="mt-4 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-sm transition">
                                     + Tercih Listemi Ekle ve Kilidi Aç
@@ -348,6 +609,37 @@
                 return `
                     <tr class="hover:bg-slate-50 transition">
                         <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-500">${p.kod}</td>
+                        <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(p.kurum)}</td>
+                        <td class="py-3 px-4 text-slate-600">${escapeHtml(p.il + ilceText)}</td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">${escapeHtml(p.istihdam)}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-semibold text-slate-700">${p.kontenjan}</td>
+                        <td class="py-3 px-4 text-center ${fullBadge}">${placedCount} / ${p.kontenjan}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-slate-800">${minScore}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderPositionsTable() {
+            const tbody = document.getElementById('positionsTableBody');
+            if (!tbody) return;
+
+            tbody.innerHTML = POSITIONS.map(p => {
+                const st = posStats[p.kod] || { placed: [] };
+                const placedCount = st.placed.length;
+                const minScore = placedCount > 0
+                    ? Math.min(...st.placed.map(x => Number(x.score))).toFixed(5)
+                    : '-';
+                const fullBadge = placedCount >= p.kontenjan
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-slate-600 font-semibold';
+                const ilceText = p.ilce ? ` / ${p.ilce}` : '';
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-500">${escapeHtml(p.kod)}</td>
                         <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(p.kurum)}</td>
                         <td class="py-3 px-4 text-slate-600">${escapeHtml(p.il + ilceText)}</td>
                         <td class="py-3 px-4">
