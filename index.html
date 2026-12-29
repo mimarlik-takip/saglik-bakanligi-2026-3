@@ -10,7 +10,7 @@
     <style>
         html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
         body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.45; letter-spacing: -0.005em; }
-        .font-mono { font-variant-numeric: tabular-nums; }
+        .font-mono { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "zero" 0, "tnum" 1, "lnum" 1; }
         .tab-active {
             background-color: #0f172a;
             color: #ffffff;
@@ -652,7 +652,7 @@
             tbody.innerHTML = filtered.map((r, i) => {
                 const isMine = !r.isPrevAppointed && currentUser && r.ownerUid === currentUser.uid;
                 const statusBadge = r.isPrevAppointed
-                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap" title="${escapeHtml(r.note || '')}">Önceki Alımda Atandı</span>`
+                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap" title="${escapeHtml(r.note || '')}">Önceki Alımda Atandı</span>`
                     : r.noPref
                         ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Tercih Yapmayacağım</span>`
                         : r.placedPos
