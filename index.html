@@ -886,6 +886,70 @@
                 if (e.target.id === 'prefsModal') closePrefsModal();
             });
 
+            // Form Kaydetme (Submit) - Kayıt eklenince kilit otomatik açılır
+            document.getElementById('preferenceForm')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!currentUser) {
+                    showToast('Veritabanına bağlanılıyor, lütfen birkaç saniye bekleyip tekrar deneyin.', 'error');
+                    return;
+                }
+
+                const name = document.getElementById('inputName').value.trim();
+                const score = parseScore(document.getElementById('inputScore').value);
+                const rankVal = document.getElementById('inputRank').value.trim();
+                const rank = rankVal ? parseInt(rankVal, 10) : null;
+                const noPref = document.getElementById('inputNoPref').checked;
+                const cleanedPrefs = noPref ? [] : currentPrefs.filter(Boolean);
+
+                if (!name) {
+                    showToast('Lütfen ad soyad veya rumuz girin.', 'error');
+                    return;
+                }
+                if (!Number.isFinite(score) || score <= 0 || score > 100) {
+                    showToast('Lütfen geçerli bir KPSS puanı girin (0 - 100 arası).', 'error');
+                    return;
+                }
+                if (!noPref && cleanedPrefs.length === 0) {
+                    showToast('En az 1 geçerli tercih seçmelisiniz (veya "Tercih yapmayacağım" işaretleyin).', 'error');
+                    return;
+                }
+
+                const editId = document.getElementById('editId').value.trim();
+                const existing = editId ? candidates.find(x => x.id === editId) : null;
+                const docId = editId || ('cand_' + currentUser.uid + '_' + Date.now());
+
+                const payload = {
+                    id: docId,
+                    name,
+                    score,
+                    rank: Number.isFinite(rank) ? rank : null,
+                    noPref,
+                    prefs: cleanedPrefs,
+                    ownerUid: existing?.ownerUid || currentUser.uid,
+                    updatedAt: new Date().toISOString()
+                };
+
+                const submitBtn = document.getElementById('btnSubmitForm');
+                const oldText = submitBtn.textContent;
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Kaydediliyor...';
+
+                const ok = await saveCandidateToCloud(payload);
+
+                submitBtn.disabled = false;
+                submitBtn.textContent = oldText;
+
+                if (ok) {
+                    if (noPref) {
+                        showToast('Kaydınız eklendi. Diğer adayları görmek için en az 1 tercih eklemeniz gerekir.', 'info');
+                    } else {
+                        showToast('Tercih listeniz kaydedildi! Sonuçlar kilidi açıldı.', 'success');
+                    }
+                    resetForm();
+                    switchTab('tab-results');
+                }
+            });
+
             // JSON Dışa Aktar
             document.getElementById('btnExportJSON')?.addEventListener('click', () => {
                 if (!isUserUnlocked()) {
