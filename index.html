@@ -128,16 +128,21 @@
 
         <!-- SEKME 1: CANLI YERLEŞTİRME SONUÇLARI -->
         <section id="tab-results" class="tab-panel bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between bg-slate-50/50">
-                <div class="flex flex-col sm:flex-row gap-2 flex-1">
+            <div class="p-4 border-b border-slate-200 flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between bg-slate-50/50">
+                <div class="flex flex-col sm:flex-row gap-2 sm:items-center flex-1 flex-wrap">
                     <input id="searchResults" type="text" placeholder="İsim, şehir, kurum veya kadro kodu ara..." class="w-full sm:max-w-xs px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
                     <select id="filterStatus" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
                         <option value="all">Tüm Adaylar</option>
                         <option value="placed">Sadece Yerleşenler</option>
                         <option value="unplaced">Sadece Boşta Kalanlar</option>
+                        <option value="prev">Önceki Alımda Atananlar</option>
                     </select>
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap">
+                        <input id="toggleShowAppointed" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer">
+                        Atananları Göster
+                    </label>
                 </div>
-                <button id="btnExportCSV" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                <button id="btnExportCSV" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition whitespace-nowrap">
                     Excel / CSV İndir
                 </button>
             </div>
@@ -237,17 +242,6 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                            <th class="py-3 px-4 font-semibold">Sıra</th>
-                            <th class="py-3 px-4 font-semibold">Aday (Ad / Rumuz)</th>
-                            <th class="py-3 px-4 font-semibold">KPSS Puanı</th>
-                            <th class="py-3 px-4 font-semibold">Branş Sıra</th>
-                            <th class="py-3 px-4 font-semibold">Tercih Sayısı</th>
-                            <th class="py-3 px-4 font-semibold">Durum / Yerleştiği Kadro</th>
-                            <th class="py-3 px-4 font-bold text-right">İşlem</th>
-                        </tr>
-                    </thead>
-                    <tbody id="resultsTableBody" class="divide-y divide-slate-100 text-sm">
-                        <tr>
                             <th class="py-3 px-4 font-semibold">Kadro Kodu</th>
                             <th class="py-3 px-4 font-semibold">Kurum</th>
                             <th class="py-3 px-4 font-semibold">İl / İlçe</th>
@@ -303,7 +297,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // Firebase Yapılandırması (mimarlik-atama)
         const firebaseConfig = {
@@ -504,7 +498,8 @@
                     prefs: safePrefs,
                     simRank: idx + 1,
                     placedPos,
-                    prefOrder
+                    prefOrder,
+                    isPrevAppointed: false
                 };
             });
 
@@ -606,9 +601,25 @@
 
             const q = (document.getElementById('searchResults')?.value || '').trim().toLowerCase();
             const statusFilter = document.getElementById('filterStatus')?.value || 'all';
+            const showAppointed = document.getElementById('toggleShowAppointed')?.checked ?? true;
 
-            // Herkesi branş sırasına göre sırala (tercih vermeyenler de dahil)
-            const sortedCandidates = [...simResults].sort((a, b) => {
+            const prevRows = (showAppointed || statusFilter === 'prev')
+                ? PREV_APPOINTED.map(p => ({
+                    ...p,
+                    noPref: false,
+                    prefs: [],
+                    placedPos: null,
+                    isPrevAppointed: true
+                }))
+                : [];
+
+            const combined = [
+                ...(statusFilter === 'prev' ? [] : simResults),
+                ...prevRows
+            ];
+
+            // Herkesi branş sırasına göre sırala
+            const sortedCandidates = combined.sort((a, b) => {
                 const rA = Number.isFinite(Number(a.rank)) ? Number(a.rank) : 999999;
                 const rB = Number.isFinite(Number(b.rank)) ? Number(b.rank) : 999999;
                 if (rA !== rB) return rA - rB;
@@ -616,8 +627,9 @@
             });
 
             const filtered = sortedCandidates.filter(r => {
-                if (statusFilter === 'placed' && !r.placedPos) return false;
-                if (statusFilter === 'unplaced' && (r.placedPos || r.noPref)) return false;
+                if (statusFilter === 'placed' && (!r.placedPos || r.isPrevAppointed)) return false;
+                if (statusFilter === 'unplaced' && (r.placedPos || r.noPref || r.isPrevAppointed)) return false;
+                if (statusFilter === 'prev' && !r.isPrevAppointed) return false;
 
                 if (!q) return true;
                 const posText = r.placedPos
@@ -638,31 +650,41 @@
             }
 
             tbody.innerHTML = filtered.map((r, i) => {
-                const isMine = currentUser && r.ownerUid === currentUser.uid;
-                const statusBadge = r.noPref
-                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Tercih Yapmayacağım</span>`
-                    : r.placedPos
-                        ? `<div class="leading-tight"><div class="text-[11px] sm:text-xs font-bold text-emerald-700 whitespace-nowrap">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-[11px] font-mono text-slate-400 mt-0.5 whitespace-nowrap">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
-                        : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Boşta Kaldı</span>`;
+                const isMine = !r.isPrevAppointed && currentUser && r.ownerUid === currentUser.uid;
+                const statusBadge = r.isPrevAppointed
+                    ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap" title="${escapeHtml(r.note || '')}">Önceki Alımda Atandı</span>`
+                    : r.noPref
+                        ? `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Tercih Yapmayacağım</span>`
+                        : r.placedPos
+                            ? `<div class="leading-tight"><div class="text-[11px] sm:text-xs font-bold text-emerald-700 whitespace-nowrap">✅ ${r.prefOrder}. Tercih: ${escapeHtml(r.placedPos.il)} - ${escapeHtml(r.placedPos.kurum)}</div><div class="text-[11px] font-mono text-slate-400 mt-0.5 whitespace-nowrap">Kadro: ${escapeHtml(r.placedPos.kod)}</div></div>`
+                            : `<span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Boşta Kaldı</span>`;
 
-                const actions = `
-                    <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="window.openPrefsModal('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Tercihler</button>
-                        ${isMine ? `
-                            <button type="button" onclick="window.editCandidate('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900">Düzenle</button>
-                        ` : ''}
-                    </div>
-                `;
+                const actions = r.isPrevAppointed
+                    ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(r.note || 'Önceki Alım')}</span>`
+                    : `
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="window.openPrefsModal('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Tercihler</button>
+                            ${isMine ? `
+                                <button type="button" onclick="window.editCandidate('${escapeHtml(r.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900">Düzenle</button>
+                            ` : ''}
+                        </div>
+                    `;
+
+                const rowClass = isMine
+                    ? 'bg-amber-50/70 font-extrabold'
+                    : r.isPrevAppointed
+                        ? 'bg-slate-50/70 text-slate-500'
+                        : 'hover:bg-slate-50';
 
                 return `
-                    <tr class="hover:bg-slate-50 transition ${isMine ? 'bg-amber-50/70 font-extrabold' : ''}">
+                    <tr class="${rowClass} transition">
                         <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-600'}">#${i + 1}</td>
                         <td class="py-3 px-4 text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-semibold text-slate-900'}">
                             ${escapeHtml(r.name)}
                         </td>
                         <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}">${Number(r.score).toFixed(5)}</td>
                         <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.rank ?? '-'}</td>
-                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.noPref ? '-' : (r.prefs || []).length}</td>
+                        <td class="py-3 px-4 font-mono text-sm ${isMine ? 'font-extrabold text-slate-900' : 'text-slate-600'}">${r.isPrevAppointed || r.noPref ? '-' : (r.prefs || []).length}</td>
                         <td class="py-3 px-4">${statusBadge}</td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">${actions}</td>
                     </tr>
@@ -946,6 +968,7 @@
 
             document.getElementById('searchResults')?.addEventListener('input', renderResultsTable);
             document.getElementById('filterStatus')?.addEventListener('change', renderResultsTable);
+            document.getElementById('toggleShowAppointed')?.addEventListener('change', renderResultsTable);
 
             document.getElementById('btnClosePrefsModal')?.addEventListener('click', closePrefsModal);
             document.getElementById('btnClosePrefsModalBottom')?.addEventListener('click', closePrefsModal);
@@ -1013,7 +1036,6 @@
                 submitBtn.textContent = oldText;
 
                 if (ok) {
-                    // Kilit kontrolünün anında açılması için yerel listeyi de hemen güncelle
                     const idx = candidates.findIndex(x => x.id === payload.id);
                     if (idx >= 0) {
                         candidates[idx] = payload;
