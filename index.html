@@ -304,6 +304,7 @@
         };
 
         const COLLECTION_NAME = "candidates";
+        const ARTIFACT_COLLECTION_PATH = ["artifacts", "saglik-bakanligi-mimarlik-2026-3", "public", "data", COLLECTION_NAME];
         const MAX_PREFS = 30;
 
         // 2026/3 Sağlık Bakanlığı Mimarlık (4747) Kadroları (31 Kadro, 36 Kontenjan - Görseldeki Tablo)
@@ -529,7 +530,7 @@
         }
 
         function listenToCandidates() {
-            const colRef = collection(db, COLLECTION_NAME);
+            const colRef = collection(db, ...ARTIFACT_COLLECTION_PATH);
             onSnapshot(colRef, (snapshot) => {
                 const list = [];
                 snapshot.forEach(d => {
@@ -547,7 +548,7 @@
 
         async function saveCandidateToCloud(payload) {
             try {
-                await setDoc(doc(db, COLLECTION_NAME, payload.id), payload);
+                await setDoc(doc(db, ...ARTIFACT_COLLECTION_PATH, payload.id), payload);
                 return true;
             } catch (err) {
                 console.error('Save error:', err);
@@ -558,7 +559,7 @@
 
         async function deleteCandidateFromCloud(id) {
             try {
-                await deleteDoc(doc(db, COLLECTION_NAME, id));
+                await deleteDoc(doc(db, ...ARTIFACT_COLLECTION_PATH, id));
                 return true;
             } catch (err) {
                 console.error('Delete error:', err);
